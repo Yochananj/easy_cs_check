@@ -1,4 +1,5 @@
 import os
+import platform
 import subprocess
 
 import flet as ft
@@ -18,6 +19,15 @@ PATHS = [
     OUTPUT_PATH,
     CODE_TEXT_PATH
 ]
+
+OPERATING_SYSTEM = platform.system()
+
+NULL_PATH = "NUL" if OPERATING_SYSTEM == "Windows" else "/dev/null"
+PYTHON_CMD_NAME = "py" if OPERATING_SYSTEM == "Windows" else "python3"
+DIFFMERGE_TERMINAL_COMMAND = subprocess.run(["where", "sgdm.exe"], capture_output=True).stdout.decode("utf-8").strip() if OPERATING_SYSTEM == "Windows" \
+    else subprocess.run(["mdfind", "kMDItemFSName == 'DiffMerge.app'"], capture_output=True).stdout.decode("utf-8").strip() + "/Contents/MacOS/DiffMerge" if OPERATING_SYSTEM == "Darwin" \
+    else subprocess.run(["which", "diffmerge"], capture_output=True).stdout.decode("utf-8").strip()
+
 
 os.makedirs(FILES_FOLDER, exist_ok=True)
 for path in PATHS:
@@ -48,7 +58,7 @@ class Main:
             text_box_label="Input",
             allowed_file_extension="txt",
             text_box_file_path=INPUT_TEXT_PATH,
-            file_dialog_title="Select text file to input to script:"
+            file_dialog_title="Select text file to input to script:",
         )
 
         self.output_tabs = OutputAndComparison(
@@ -86,17 +96,20 @@ class Main:
         )
 
 
-        run_button = ft.FloatingActionButton(
+        self.run_button = ft.FloatingActionButton(
             content = ft.Text("Run"),
             icon = ft.Icons.PLAY_ARROW_ROUNDED,
             on_click = lambda: self.on_run_button_click()
         )
 
-        self.page.floating_action_button = run_button
+        self.page.floating_action_button = self.run_button
         self.page.update()
 
 
     def on_run_button_click(self):
+        self.run_button.content = ft.ProgressRing()
+        self.page.update()
+
         code_path = self.code_tabs.get_file_path()
         input_path = self.input_tabs.get_file_path()
 
@@ -108,6 +121,7 @@ class Main:
             self.output_tabs.text.color = ft.Colors.RED
             self.output_tabs.comparison_text.color = ft.Colors.RED
 
+            self.run_button.content = ft.Text("Run")
             self.page.update()
             return
         self.output_tabs.text.value = output
@@ -120,6 +134,8 @@ class Main:
             else:
                 self.output_tabs.is_identical_text.value = "Output is not identical"
                 self.output_tabs.is_identical_text.color = ft.Colors.RED
+
+        self.run_button.content = ft.Text("Run")
         self.page.update()
 
 
@@ -128,7 +144,7 @@ class Main:
         with open(python_input_file_path, "r") as file:
             content = file.read()
         try:
-            result = subprocess.run(["python3", code_path], input=content, check=True, capture_output=True, text=True).stdout
+            result = subprocess.run([PYTHON_CMD_NAME, code_path], input=content, check=True, capture_output=True, text=True).stdout
         except subprocess.CalledProcessError as e:
             self.page.show_dialog(error_alert(f"Error while executing: {e}", self.page))
             print("Error while executing")
@@ -139,12 +155,12 @@ class Main:
         return result
 
     def compare_with_diffmerge(self, comparison_file_path: str) -> bool:
-        proc = subprocess.run(
-            ["diffmerge", "--diff=/dev/null", OUTPUT_PATH, comparison_file_path],
+        process = subprocess.run(
+            [DIFFMERGE_TERMINAL_COMMAND, f"--diff={NULL_PATH}", OUTPUT_PATH, comparison_file_path],
             capture_output=True,
             text=True,
         )
-        return proc.returncode == 0
+        return process.returncode == 0
 
 
 

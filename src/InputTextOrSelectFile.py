@@ -82,6 +82,7 @@ class InputTextOrSelectFile(ft.Tabs):
             dialog_title=self.file_dialog_title,
             allowed_extensions=[self.allowed_file_extension],
             allow_multiple=False,
+            file_type=ft.FilePickerFileType.CUSTOM,
         )
         if not files:
             return
